@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f0c">
+<title>WS300 Basit Analiz</title>
+<style>
+  :root{ --bg:#0b0f0c; --panel:#121814; --panel-2:#18201b; --line:#24302a; --text:#d8e3dc; --dim:#869489;
+         --green:#3dffa0; --amber:#ffb238; --orange:#ff8a3d; --red:#ff5d5d; --blue:#5ec8ff; --violet:#c79bff; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; font-size:14px; }
+  header{ padding:14px 16px 10px; border-bottom:1px solid var(--line); }
+  header .k{ font-family:ui-monospace,monospace; font-size:11px; letter-spacing:2px; color:var(--green); }
+  header h1{ font-size:19px; margin:4px 0 2px; }
+  header .s{ font-size:12.5px; color:var(--dim); line-height:1.5; }
+  main{ padding:0 14px 48px; max-width:900px; margin:0 auto; }
+  .panel{ background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; margin-top:12px; }
+  .panel > h2{ font-size:12px; margin:0 0 10px; color:var(--dim); font-weight:600; letter-spacing:.6px; text-transform:uppercase; }
+  .bar{ display:flex; align-items:center; gap:8px; font-family:ui-monospace,monospace; font-size:12px; }
+  .dot{ width:9px; height:9px; border-radius:50%; background:var(--dim); flex-shrink:0; }
+  .dot.on{ background:var(--green); } .dot.busy{ background:var(--amber); } .dot.err{ background:var(--red); }
+  button{ font:inherit; font-size:14px; padding:11px 12px; border-radius:9px; border:1px solid var(--line);
+          background:var(--panel-2); color:var(--text); cursor:pointer; }
+  button:disabled{ opacity:.45; cursor:default; }
+  button.primary{ background:var(--green); color:#04140b; border-color:var(--green); font-weight:600; }
+  .row{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  .row3{ display:grid; grid-template-columns:2fr 1fr; gap:8px; margin-top:10px; }
+  .grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:10px; }
+  label.f{ display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--dim); }
+  input, select{ font:inherit; font-size:15px; padding:9px 10px; border-radius:8px; border:1px solid var(--line);
+                 background:var(--bg); color:var(--text); width:100%; }
+  .hint{ font-size:12px; color:var(--dim); line-height:1.55; margin-top:8px; }
+  .progress{ height:4px; background:var(--panel-2); border-radius:2px; overflow:hidden; margin-top:10px; display:none; }
+  .progress.show{ display:block; } .progress > div{ height:100%; width:0; background:var(--green); transition:width .2s; }
+  .verdict{ border-radius:10px; padding:14px; margin-top:12px; border:1px solid; }
+  .verdict .t{ font-size:22px; font-weight:700; letter-spacing:.5px; }
+  .verdict .m{ font-size:13px; margin-top:4px; line-height:1.5; }
+  .lv-iyi{ border-color:#1f6b45; background:#0f2419; color:var(--green); }
+  .lv-bilgi{ border-color:#1d4a63; background:#0e1c24; color:var(--blue); }
+  .lv-dikkat{ border-color:#6b5a1f; background:#231e0d; color:var(--amber); }
+  .lv-uyari{ border-color:#7a4520; background:#26170c; color:var(--orange); }
+  .lv-alarm{ border-color:#7a2626; background:#2a1010; color:var(--red); }
+  table{ width:100%; border-collapse:collapse; font-size:13px; }
+  th, td{ padding:7px 6px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+  th:first-child, td:first-child{ text-align:left; }
+  th{ color:var(--dim); font-weight:600; font-size:11.5px; }
+  .tablewrap{ overflow-x:auto; }
+  .zone{ display:inline-block; min-width:22px; text-align:center; border-radius:5px; padding:1px 5px; font-weight:700; }
+  .zA,.zB{ background:#0f2419; color:var(--green); } .zC{ background:#26170c; color:var(--orange); } .zD{ background:#2a1010; color:var(--red); }
+  .finding{ border:1px solid var(--line); border-left-width:4px; border-radius:9px; padding:10px 12px; margin-top:10px; background:var(--panel-2); }
+  .finding .h{ display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+  .finding .h b{ font-size:14.5px; }
+  .chip{ font-size:11px; font-weight:700; padding:2px 7px; border-radius:20px; border:1px solid; white-space:nowrap; }
+  .finding .d{ font-family:ui-monospace,monospace; font-size:12px; color:var(--text); margin-top:6px; line-height:1.5; }
+  .finding .x{ font-size:13px; color:var(--dim); margin-top:6px; line-height:1.55; }
+  .finding .x b{ color:var(--text); font-weight:600; }
+  .tabs{ display:flex; gap:6px; }
+  .tabs button{ flex:1; padding:8px; }
+  .tabs button.on{ border-color:var(--green); color:var(--green); }
+  .chart{ margin-top:14px; }
+  .chart .ch{ display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .chart .ch b{ font-size:13.5px; }
+  .chart select{ width:auto; font-size:13px; padding:5px 8px; }
+  canvas{ width:100%; height:220px; display:block; margin-top:6px; background:var(--bg); border:1px solid var(--line); border-radius:8px; touch-action:manipulation; }
+  .readout{ font-family:ui-monospace,monospace; font-size:12px; color:var(--blue); min-height:18px; margin-top:4px; }
+  details{ margin-top:8px; } summary{ cursor:pointer; color:var(--dim); font-size:12.5px; }
+  details .hint{ margin-top:6px; }
+  #log{ font-family:ui-monospace,monospace; font-size:11px; color:var(--dim); max-height:220px; overflow:auto; white-space:pre-wrap; margin-top:6px; }
+  .ok{ color:var(--green); } .bad{ color:var(--red); }
+  .hidden{ display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="k">WS300 · BASİT ANALİZ</div>
+  <h1>Titreşim ölçümü ve otomatik teşhis</h1>
+  <div class="s">Ham veriden kendi hesabımızla: g → mm/s, ISO bölgesi, arıza bulguları. Sürüm <span id="ver"></span></div>
+</header>
+<main>
+
+<section class="panel">
+  <h2>Sensör</h2>
+  <div class="bar"><span class="dot" id="dot"></span><span id="status">Bağlı değil</span></div>
+  <div class="row">
+    <button id="btnConnect">Bağlan</button>
+    <button id="btnMeasure" class="primary" disabled>Ölçüm al</button>
+  </div>
+  <div class="progress" id="prog"><div></div></div>
+</section>
+
+<section class="panel">
+  <h2>Makine bilgisi</h2>
+  <div class="grid">
+    <label class="f">Makine / nokta adı<input id="pLabel" placeholder="ör. 1-301A fan ön"></label>
+    <label class="f">Devir (rpm)<input id="pRpm" type="number" inputmode="decimal" value="1480"></label>
+    <label class="f">Kutup sayısı<select id="pPoles"><option>2</option><option selected>4</option><option>6</option><option>8</option><option>10</option><option>12</option></select></label>
+    <label class="f">Sürücü frekansı Hz (ops.)<input id="pFe" type="number" inputmode="decimal" placeholder="panelden"></label>
+    <label class="f">Motor gücü (kW)<input id="pKw" type="number" inputmode="decimal" placeholder="ISO için"></label>
+    <label class="f">Temel<select id="pFound"><option value="rijit">Rijit</option><option value="esnek">Esnek</option></select></label>
+    <label class="f">Rulman kodu<select id="pBearing"><option value="">— yok —</option></select></label>
+    <label class="f">VFD taşıyıcı (Hz)<input id="pCarrier" type="number" inputmode="decimal" value="2000"></label>
+    <label class="f">Eksenel (mil yönü) eksen<select id="pAxial"><option>Z</option><option>X</option><option>Y</option></select></label>
+  </div>
+  <div class="hint">Sürücü frekansını (Hz) panelden yazarsanız elektriksel bulgular daha kesin olur. Doğrudan şebekeye bağlı motorda taşıyıcıyı 0 yapın. Değerleri değiştirdikten sonra "Yeniden analiz" ile sonucu güncelleyin.</div>
+  <div class="row">
+    <button id="btnReanalyze" disabled>Yeniden analiz</button>
+    <button id="btnSave" disabled>Ölçümü indir (JSON)</button>
+  </div>
+  <div class="row">
+    <button id="btnLoad">Ölçüm dosyası aç</button>
+    <input type="file" id="fileIn" accept=".json,application/json" class="hidden">
+    <button id="btnSelfTest">Öz-test (doğrulama)</button>
+  </div>
+  <div class="row3">
+    <select id="testSel"></select>
+    <button id="btnTest">Test sinyali</button>
+  </div>
+  <div class="hint">Test sinyali, cevabı bilinen yapay bir arıza üretir ve analizden geçirir. Öz-test bütün senaryoları çalıştırıp programın doğru teşhis koyduğunu kontrol eder. Böylece doğruluk Able'a bakmadan sınanabilir.</div>
+</section>
+
+<section id="selfTestOut" class="panel hidden"></section>
+
+<section id="results" class="hidden">
+  <div id="verdict" class="verdict"></div>
+  <section class="panel">
+    <h2>Eksen değerleri</h2>
+    <div class="tablewrap"><table id="axTable"></table></div>
+    <details><summary>Bu değerler ne demek?</summary>
+      <div class="hint">
+        <b>Hız (mm/s RMS):</b> Makinenin genel titreşim şiddeti; ISO bölgesi bununla belirlenir (10–1000 Hz, 600 rpm altında 2–1000 Hz). Dengesizlik, kaçıklık, gevşeklik burada görünür.<br>
+        <b>g RMS:</b> Ham ivmenin (0–3 kHz) RMS değeri, DC ve yerçekimi çıkarılmış.<br>
+        <b>YF g:</b> Yüksek frekans bandının ivme RMS'i (VFD taşıyıcısı dışarıda). Rulman ve yağlama sorunlarında yükselir; mutlak değerinden çok aynı noktadaki trendi önemlidir.<br>
+        <b>Crest / Kurtosis:</b> YF bandındaki darbelilik. Normal: crest ≈ 3–4, kurtosis ≈ 3. Yükselmesi darbe (rulman hasarı, yağsızlık) demektir.
+      </div>
+    </details>
+  </section>
+  <section class="panel">
+    <h2>Bulgular</h2>
+    <div id="findings"></div>
+    <div id="notes" class="hint"></div>
+  </section>
+  <section class="panel">
+    <h2>Grafikler</h2>
+    <div class="tabs" id="axTabs"></div>
+    <div class="chart">
+      <div class="ch"><b>Hız spektrumu (mm/s)</b><select id="rVel"><option value="200">0–200 Hz</option><option value="500" selected>0–500 Hz</option><option value="1000">0–1000 Hz</option></select></div>
+      <canvas id="cVel"></canvas><div class="readout" id="oVel"></div>
+      <details><summary>Nasıl okunur?</summary><div class="hint">Dikey çizgiler devir harmonikleridir (1×, 2×, 3×…). 1× baskınsa dengesizlik, 2× ve eksenel yüksekse kaçıklık, çok sayıda harmonik dizisi gevşeklik demektir. Mor çizgi 2×fe (elektriksel). Bir tepeye dokunarak frekansını ve değerini okuyun.</div></details>
+    </div>
+    <div class="chart">
+      <div class="ch"><b>İvme spektrumu (g)</b><select id="rAcc"><option value="500">0–500 Hz</option><option value="1500">0–1500 Hz</option><option value="0" selected>Tümü</option></select></div>
+      <canvas id="cAcc"></canvas><div class="readout" id="oAcc"></div>
+      <details><summary>Nasıl okunur?</summary><div class="hint">Yüksek frekansları gösterir. Yeşil gölgeli alan zarf/YF analiz bandıdır. Rulman hasarında bu bantta yükselen bir "tümsek" (rezonans) ve sık aralıklı tepeler görülür. Kırmızı çizgi VFD taşıyıcısıdır; titreşim değildir.</div></details>
+    </div>
+    <div class="chart">
+      <div class="ch"><b>Zarf spektrumu (g)</b><select id="rEnv"><option value="200">0–200 Hz</option><option value="500" selected>0–500 Hz</option></select></div>
+      <canvas id="cEnv"></canvas><div class="readout" id="oEnv"></div>
+      <details><summary>Nasıl okunur?</summary><div class="hint">YF bandındaki darbelerin hangi hızda tekrarlandığını gösterir. Tepeler rulman çizgileriyle (BPFO dış bilezik, BPFI iç bilezik, BSF bilye, FTF kafes) ve harmonikleriyle örtüşüyorsa o elemanda hasar vardır. Sağlam rulmanda belirgin tepe olmaz.</div></details>
+    </div>
+  </section>
+</section>
+
+<section class="panel">
+  <details><summary>Kayıt (log)</summary><div id="log"></div></details>
+</section>
+</main>
+
+<script>
+/*CORE-BEGIN*/
+// ============================================================
+// HESAP ÇEKİRDEĞİ — tarayıcıya ve sensöre bağımlı değil, Node'da test edilir.
+// Birimler: ivme g, hız mm/s, frekans Hz. Spektrum değerleri RMS'tir.
+// ============================================================
+const G_MMS2 = 9806.65;            // 1 g = 9806.65 mm/s²
+const SCALE_G_PER_LSB = 0.0006104; // WS300: 0.6104 mg/bit (±20 g)
+const FS_DEFAULT = 6510;           // WS300 örnekleme hızı (sensör bildirmezse)
+
+// Rulman katsayıları (devir frekansı başına): BPFO, BPFI, BSF (bilyenin kendi dönüşü), FTF
+const BEARINGS = {
+  '6200':[3.0476,4.9524,1.9809,0.3809],'6201':[2.5455,4.4545,1.6970,0.3636],'6202':[3.0499,4.9501,1.9862,0.3812],
+  '6203':[3.0531,4.9469,1.9937,0.3816],'6204':[3.0522,4.9478,1.9916,0.3815],'6205':[3.5850,5.4150,2.3574,0.3983],
+  '6206':[3.5682,5.4318,2.3112,0.3965],'6207':[3.5653,5.4347,2.3035,0.3961],'6208':[3.5773,5.4227,2.3359,0.3975],
+  '6209':[4.0536,5.9464,2.5470,0.4054],'6210':[4.0929,5.9071,2.6652,0.4093],'6211':[4.0782,5.9218,2.6199,0.4078],
+  '6212':[4.0662,5.9338,2.5838,0.4066],'6213':[4.5591,6.4409,2.8373,0.4145],'6214':[4.5597,6.4403,2.8391,0.4145],
+  '6215':[4.5630,6.4370,2.8498,0.4148],'6216':[5.0620,6.9380,3.1202,0.4218],'6217':[4.5751,6.4249,2.8891,0.4159],
+  '6218':[4.5593,6.4407,2.8378,0.4145],'6219':[4.1014,5.8986,2.6924,0.4101],
+  '6305':[2.5747,4.4253,1.7591,0.3678],'6306':[3.0536,4.9464,1.9950,0.3817],'6307':[3.0613,4.9387,2.0132,0.3827],
+  '6308':[3.0719,4.9281,2.0390,0.3840],'6309':[3.0366,4.9634,1.9555,0.3796],'6310':[3.0475,4.9525,1.9807,0.3809],
+  '6311':[3.0565,4.9435,2.0019,0.3821],'6312':[3.0642,4.9358,2.0203,0.3830],'6313':[3.0708,4.9292,2.0361,0.3838],
+  '6314':[3.0764,4.9236,2.0499,0.3845],'6315':[3.0813,4.9187,2.0621,0.3852],'6316':[3.0856,4.9144,2.0729,0.3857],
+  '6317':[3.0894,4.9106,2.0827,0.3862],'6318':[3.0929,4.9071,2.0913,0.3866],'6319':[3.0959,4.9041,2.0992,0.3870],
+  '6320':[3.0727,4.9273,2.0409,0.3841],'6321':[3.0764,4.9236,2.0499,0.3845],'6322':[3.0566,4.9434,2.0020,0.3821]
+};
+
+// ---------- Temel sayısal araçlar ----------
+function nextPow2(n){ let p = 1; while(p < n) p <<= 1; return p; }
+
+function fft(re, im){
+  const n = re.length;
+  for(let i = 1, j = 0; i < n; i++){
+    let bit = n >> 1;
+    for(; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if(i < j){ let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+  }
+  const half = n >> 1, cs = new Float64Array(half), sn = new Float64Array(half);
+  for(let k = 0; k < half; k++){ cs[k] = Math.cos(2*Math.PI*k/n); sn[k] = -Math.sin(2*Math.PI*k/n); }
+  for(let len = 2; len <= n; len <<= 1){
+    const h = len >> 1, step = n / len;
+    for(let i = 0; i < n; i += len){
+      for(let k = 0; k < h; k++){
+        const wr = cs[k*step], wi = sn[k*step], a = i + k, b = a + h;
+        const xr = re[b]*wr - im[b]*wi, xi = re[b]*wi + im[b]*wr;
+        re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+      }
+    }
+  }
+}
+function ifft(re, im){
+  const n = re.length;
+  for(let i = 0; i < n; i++) im[i] = -im[i];
+  fft(re, im);
+  for(let i = 0; i < n; i++){ re[i] /= n; im[i] = -im[i] / n; }
+}
+
+// Doğrusal eğilimi ve ortalamayı (DC, yerçekimi, ofset) çıkarır.
+function detrend(x){
+  const n = x.length; let sx = 0, sy = 0, sxx = 0, sxy = 0;
+  for(let i = 0; i < n; i++){ sx += i; sy += x[i]; sxx += i*i; sxy += i*x[i]; }
+  const b = (n*sxy - sx*sy) / (n*sxx - sx*sx), a = (sy - b*sx) / n;
+  const y = new Float64Array(n);
+  for(let i = 0; i < n; i++) y[i] = x[i] - (a + b*i);
+  return y;
+}
+function median(arr){
+  if(!arr.length) return 0;
+  const s = Float64Array.from(arr).sort(); const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m-1] + s[m]) / 2;
+}
+function timeStats(x){
+  const n = x.length; let s2 = 0, s4 = 0, pk = 0;
+  for(let i = 0; i < n; i++){ const v = x[i], v2 = v*v; s2 += v2; s4 += v2*v2; if(Math.abs(v) > pk) pk = Math.abs(v); }
+  const rms = Math.sqrt(s2/n);
+  return { rms, peak: pk, crest: rms > 0 ? pk/rms : 0, kurt: rms > 0 ? (s4/n)/(rms*rms*rms*rms) : 0 };
+}
+
+// Hanning pencereli spektrum. amp[k]: g RMS (çizgi okuması), pow[k]: g² (bant toplamı için).
+// Sıfır doldurma yapıldığı için bant gücü: P = 2|X|² / (Nfft · Σw²); Σ P = zaman RMS² (Parseval).
+function spectrum(x, fs){
+  const n = x.length, nfft = nextPow2(n);
+  const re = new Float64Array(nfft), im = new Float64Array(nfft);
+  let sw = 0, sw2 = 0;
+  for(let i = 0; i < n; i++){
+    const w = 0.5 - 0.5*Math.cos(2*Math.PI*i/(n-1));
+    re[i] = x[i]*w; sw += w; sw2 += w*w;
+  }
+  fft(re, im);
+  const nb = nfft/2 + 1, amp = new Float64Array(nb), pow = new Float64Array(nb);
+  for(let k = 1; k < nb; k++){
+    const m2 = re[k]*re[k] + im[k]*im[k], one = (k === nfft/2) ? 1 : 2;
+    amp[k] = (2*Math.sqrt(m2)/sw) / Math.SQRT2;
+    pow[k] = one*m2 / (nfft*sw2);
+  }
+  return { df: fs/nfft, amp, pow, fs };
+}
+// İvme spektrumundan hız spektrumu (her çizgi: v = a·g/(2πf)).
+function velocityOf(sp){
+  const nb = sp.amp.length, amp = new Float64Array(nb), pow = new Float64Array(nb);
+  for(let k = 1; k < nb; k++){
+    const f = k*sp.df; if(f < 1) continue;
+    const c = G_MMS2/(2*Math.PI*f);
+    amp[k] = sp.amp[k]*c; pow[k] = sp.pow[k]*c*c;
+  }
+  return { df: sp.df, amp, pow, fs: sp.fs };
+}
+function bandRms(sp, lo, hi, excl){
+  let e = 0;
+  const k0 = Math.max(1, Math.ceil(lo/sp.df)), k1 = Math.min(sp.pow.length-1, Math.floor(hi/sp.df));
+  for(let k = k0; k <= k1; k++){
+    const f = k*sp.df;
+    if(excl && excl.some(([a, b]) => f >= a && f <= b)) continue;
+    e += sp.pow[k];
+  }
+  return Math.sqrt(e);
+}
+
+// Belirli bir frekans çevresinde çizgi arar. rms: çizginin enerjisi (±3 bin),
+// ratio: çizgi / komşuluktaki gürültü tabanı (medyan). ratio ≥ 3 ≈ belirgin tepe.
+const LINE_HALF_BINS = 3;
+function lineAt(sp, f, tolHz){
+  const n = sp.pow.length, df = sp.df;
+  const k0 = Math.max(1, Math.floor((f - tolHz)/df)), k1 = Math.min(n-2, Math.ceil((f + tolHz)/df));
+  if(k1 < k0 || f <= 0) return null;
+  let kb = k0;
+  for(let k = k0; k <= k1; k++) if(sp.pow[k] > sp.pow[kb]) kb = k;
+  let e = 0;
+  for(let k = kb - LINE_HALF_BINS; k <= kb + LINE_HALF_BINS; k++) if(k >= 1 && k < n) e += sp.pow[k];
+  const span = Math.max(8, 6*tolHz), ex = tolHz + (LINE_HALF_BINS + 1)*df;
+  const vals = [];
+  const s0 = Math.max(1, Math.floor((f - span)/df)), s1 = Math.min(n-1, Math.ceil((f + span)/df));
+  for(let k = s0; k <= s1; k++) if(Math.abs(k*df - f) > ex) vals.push(sp.pow[k]);
+  const floorE = median(vals)*(2*LINE_HALF_BINS + 1);
+  // Parabolik ara değerleme ile daha hassas frekans
+  let fk = kb;
+  if(kb > 1 && kb < n-1){
+    const a = Math.log(sp.amp[kb-1] + 1e-30), b = Math.log(sp.amp[kb] + 1e-30), c = Math.log(sp.amp[kb+1] + 1e-30);
+    const d = a - 2*b + c; if(d < 0) fk = kb + 0.5*(a - c)/d;
+  }
+  // edge: en büyük değer arama penceresinin ucunda → komşu bir çizginin eteği olabilir
+  return { f: fk*df, rms: Math.sqrt(e), ratio: floorE > 0 ? Math.sqrt(e/floorE) : 99, edge: kb === k0 || kb === k1 };
+}
+
+// Zarf (demodülasyon): sinyal [lo, hi] bandına süzülür, analitik sinyalin genliği alınır.
+// Döner: env (zarf, g), bp (bant geçirilmiş zaman sinyali, g)
+function envelope(x, fs, lo, hi){
+  const n = x.length, nfft = nextPow2(n), df = fs/nfft;
+  const re = new Float64Array(nfft), im = new Float64Array(nfft);
+  // Uçlarda %5 yumuşak pencere (Tukey): kesik uçlar filtrede sahte darbe üretmesin.
+  const m = Math.floor(0.05*n);
+  for(let i = 0; i < n; i++){
+    const w = i < m ? 0.5 - 0.5*Math.cos(Math.PI*i/m) : i >= n - m ? 0.5 - 0.5*Math.cos(Math.PI*(n - 1 - i)/m) : 1;
+    re[i] = x[i]*w;
+  }
+  fft(re, im);
+  for(let k = 0; k < nfft; k++){
+    const f = k*df, pos = k > 0 && k < nfft/2;
+    if(pos && f >= lo && f <= hi){ re[k] *= 2; im[k] *= 2; }
+    else { re[k] = 0; im[k] = 0; }
+  }
+  ifft(re, im);
+  // Yalnızca pencerenin tam açık olduğu orta bölüm döndürülür.
+  const len = n - 2*m, env = new Float64Array(len), bp = new Float64Array(len);
+  for(let i = 0; i < len; i++){ bp[i] = re[i+m]; env[i] = Math.hypot(re[i+m], im[i+m]); }
+  return { env, bp };
+}
+
+// ---------- ISO 10816 / 20816-3 ----------
+function isoLimits(kw, foundation){
+  if(!(kw > 0)) return null;
+  const flex = foundation === 'esnek';
+  if(kw < 15) return { name: 'ISO 10816-1 Sınıf I (<15 kW)', ab: 0.71, bc: 1.8, cd: 4.5 };
+  if(kw <= 300) return flex ? { name: 'ISO 20816-3 Grup 2, esnek temel', ab: 2.3, bc: 4.5, cd: 7.1 }
+                            : { name: 'ISO 20816-3 Grup 2, rijit temel', ab: 1.4, bc: 2.8, cd: 4.5 };
+  return flex ? { name: 'ISO 20816-3 Grup 1, esnek temel', ab: 3.5, bc: 7.1, cd: 11.0 }
+              : { name: 'ISO 20816-3 Grup 1, rijit temel', ab: 2.3, bc: 4.5, cd: 7.1 };
+}
+function isoZone(v, L){ if(!L) return null; return v <= L.ab ? 'A' : v <= L.bc ? 'B' : v <= L.cd ? 'C' : 'D'; }
+const ZONE_TEXT = { A: 'A — Yeni makine seviyesi', B: 'B — Sürekli çalışmaya uygun', C: 'C — Uzun süre çalışmaya uygun değil', D: 'D — Hasar riski' };
+
+// ---------- Arıza kuralları ----------
+// Bütün eşikler tek yerde; değiştirince öz-test yeniden çalıştırılmalı.
+const RULES = {
+  peakRatio: 3,          // çizgi / taban: bunun altı "tepe yok" sayılır
+  unbalanceShare: 0.5,   // 1× enerjisi toplam hız enerjisinin en az yarısı
+  looseCount: 4,         // 2×…10× arasında en az bu kadar belirgin harmonik
+  subRatio: 4, envRatio: 3, envStrong: 5,
+  crestWarn: 6, crestHigh: 8, kurtWarn: 5, kurtHigh: 8,
+  skiAccRatio: 20, skiShare: 0.35
+};
+const LEVELS = ['iyi', 'bilgi', 'dikkat', 'uyari', 'alarm'];
+function worse(a, b){ return LEVELS.indexOf(a) >= LEVELS.indexOf(b) ? a : b; }
+function lvlByAmp(v, L){ if(!L) return 'dikkat'; return v > L.cd ? 'alarm' : v > L.bc ? 'uyari' : 'dikkat'; }
+const fmt = (v, d = 2) => (v == null || !isFinite(v)) ? '—' : Number(v).toFixed(d).replace('.', ',');
+
+function analyzeMeasurement(axesG, ctx){
+  const fs = ctx.fs || FS_DEFAULT;
+  const axisNames = Object.keys(axesG);
+  const axial = ctx.axialAxis && axesG[ctx.axialAxis] ? ctx.axialAxis : null;
+  const radial = axisNames.filter(a => a !== axial);
+  const L = isoLimits(ctx.kw, ctx.foundation);
+  const ab = L ? L.ab : 1.4;
+  const f1nom = (ctx.rpm || 0)/60;
+  const fLowV = ctx.rpm && ctx.rpm < 600 ? 2 : 10;
+  const notes = [];
+
+  // 1) Her eksen için temel spektrumlar
+  const A = {};
+  for(const ax of axisNames){
+    const x = detrend(axesG[ax]);
+    const sp = spectrum(x, fs), vs = velocityOf(sp);
+    A[ax] = { x, sp, vs, time: timeStats(x) };
+  }
+
+  // 2) Dönme frekansını (1×) ölçümden düzelt: girilen devrin ±%3'ündeki en güçlü hız tepesi
+  let f1 = f1nom, f1Measured = false;
+  if(f1nom > 0){
+    let best = null;
+    for(const ax of (radial.length ? radial : axisNames)){
+      const ln = lineAt(A[ax].vs, f1nom, 0.03*f1nom);
+      if(ln && ln.ratio >= RULES.peakRatio && (!best || ln.rms > best.rms)) best = ln;
+    }
+    if(best){ f1 = best.f; f1Measured = true; }
+    else notes.push('Ölçümde girilen devre uyan belirgin bir 1× tepesi bulunamadı; girilen devir kullanıldı.');
+  }
+
+  // 3) Sürücü (şebeke) frekansı fe: girilmişse o; yoksa 2×fe tepesi p·f1'in biraz üstünde aranır (kayma)
+  const poles = ctx.poles || 4;
+  let fe = ctx.feHz > 0 ? ctx.feHz : null, feFound = !!fe, twoFeLine = {};
+  if(f1 > 0 && !fe){
+    let best = null;
+    const start = poles*f1 + Math.max(0.4, 1.5*A[axisNames[0]].sp.df), end = poles*f1*1.05;
+    for(const ax of axisNames){
+      const mid = (start + end)/2, ln = lineAt(A[ax].vs, mid, (end - start)/2);
+      if(ln && !ln.edge && ln.ratio >= RULES.subRatio && (!best || ln.rms > best.rms)) best = ln;
+    }
+    if(best){ fe = best.f/2; feFound = true; } else fe = poles*f1/2;
+  }
+
+  // 4) Zarf bandı: VFD taşıyıcısının ve yan bantlarının altında kalır
+  const nyq = fs/2, carrier = ctx.carrierHz > 0 && ctx.carrierHz < nyq ? ctx.carrierHz : 0;
+  let envLo = 500, envHi = carrier ? carrier - 4*(fe || 50) - 30 : 0.9*nyq;
+  envHi = Math.min(envHi, 0.9*nyq);
+  if(envHi - envLo < 600) envLo = Math.max(200, envHi - 900);
+
+  const harmTol = n => Math.max(0.6, 0.008*n*f1);
+  const nearOther = (f, tol) => {
+    if(!fe) return false;
+    for(let m = 1; m <= 6; m++) if(Math.abs(f - 2*m*fe) < tol + 0.8) return true;
+    return false;
+  };
+
+  // 5) Eksen bazında değerler
+  const axes = {};
+  for(const ax of axisNames){
+    const a = A[ax];
+    const vOverall = bandRms(a.vs, fLowV, 1000);
+    const hf = bandRms(a.sp, envLo, envHi);
+    const { env, bp } = envelope(a.x, fs, envLo, envHi);
+    const es = spectrum(detrend(env), fs);
+    const imp = timeStats(bp);
+    const harm = [];
+    if(f1 > 0) for(let n = 1; n <= 10; n++){
+      const ln = lineAt(a.vs, n*f1, harmTol(n));
+      harm.push({ n, f: ln ? ln.f : n*f1, rms: ln ? ln.rms : 0, ratio: ln ? ln.ratio : 0, other: nearOther(n*f1, harmTol(n)) });
+    }
+    axes[ax] = { role: ax === axial ? 'eksenel' : 'radyal', vOverall, zone: isoZone(vOverall, L),
+      gRms: a.time.rms, gPeak: a.time.peak, hfRms: hf, crest: imp.crest, kurt: imp.kurt,
+      harm, es, sp: a.sp, vs: a.vs };
+  }
+
+  const findings = [];
+  const add = (f) => findings.push(f);
+  const H = (ax, n) => axes[ax].harm[n-1] || { rms: 0, ratio: 0 };
+  const hasPk = (h, min) => h.ratio >= RULES.peakRatio && h.rms >= min;
+
+  // Ski-slope: düşük frekansta ivme tabanı yükselmiş (montaj/kablo/sensör kaynaklı)
+  const ski = {};
+  for(const ax of axisNames){
+    const a = axes[ax], df = a.sp.df;
+    const lowV = [], lowA = [], refA = [];
+    for(let k = Math.ceil(fLowV/df); k*df <= fLowV + 8; k++){ lowV.push(a.vs.pow[k]); lowA.push(a.sp.pow[k]); }
+    for(let k = Math.ceil((fLowV + 40)/df); k*df <= fLowV + 120; k++) refA.push(a.sp.pow[k]);
+    const accRatio = median(lowA)/(median(refA) || 1e-30);
+    const skiVel = Math.sqrt(median(lowV)*lowV.length);
+    ski[ax] = accRatio >= RULES.skiAccRatio && skiVel >= RULES.skiShare*a.vOverall;
+    if(ski[ax]) add({ key: 'skislope', axis: ax, level: 'dikkat',
+      title: `Düşük frekans kayması (ski-slope) — ${ax}`,
+      detail: `${fmt(fLowV,0)}–${fmt(fLowV+8,0)} Hz bölgesinde geniş bantlı yükselme; bu bölgenin hıza katkısı ≈ ${fmt(skiVel)} mm/s (toplam ${fmt(a.vOverall)} mm/s).`,
+      meaning: 'Hız spektrumu en sol tarafta kayak pisti gibi yükseliyor. Bu genelde makineden değil ölçümden gelir: sensör tam oturmamış, mıknatıs yüzeyi boyalı/eğri, kablo ya da sensör ısıl kayması. Hız (mm/s) değeri olduğundan yüksek çıkar.',
+      action: 'Yüzeyi temizleyip sensörü yeniden oturtun ve ölçümü tekrarlayın. Aynı yerde tekrar ediyorsa sensörü kontrol edin.' });
+  }
+  const anySki = axisNames.some(a => ski[a]);
+
+  // Mekanik gevşeklik: çok sayıda 1× harmoniği ya da yarım harmonikler
+  let loose = false;
+  if(f1 > 0) for(const ax of radial){
+    const cnt = axes[ax].harm.filter(h => h.n >= 2 && !h.other && hasPk(h, 0.3*ab)).length;
+    const halves = [1.5, 2.5, 3.5].map(m => lineAt(axes[ax].vs, m*f1, harmTol(m))).filter(l => l && l.ratio >= RULES.peakRatio && l.rms >= 0.3*ab).length;
+    if(cnt >= RULES.looseCount || halves >= 2){
+      loose = true;
+      const top = Math.max(...axes[ax].harm.map(h => h.rms));
+      add({ key: 'looseness', axis: ax, level: lvlByAmp(top, L),
+        title: `Mekanik gevşeklik belirtisi — ${ax}`,
+        detail: `2×–10× arasında ${cnt} belirgin harmonik${halves ? `, ${halves} yarım harmonik (1,5×, 2,5×…)` : ''}.`,
+        meaning: 'Dönme frekansının katları dizi halinde çıkıyor. Bu, gevşek ayak/cıvata, yatak boşluğu ya da çatlak gibi "takırtı" üreten bir bağlantıya işaret eder. Yarım harmonikler varsa gevşeklik ilerlemiştir ya da sürtünme vardır.',
+        action: 'Ayak cıvatalarını, motor kaidesini ve yatak kapaklarını kontrol edin; yumuşak ayak (soft foot) ölçümü yapın.' });
+    }
+  }
+
+  // Dengesizlik: radyal 1× baskın
+  if(f1 > 0) for(const ax of radial){
+    if(ski[ax] && f1 <= fLowV + 10) continue; // 1× ski-slope bölgesinde: genliği güvenilmez
+    const h1 = H(ax, 1), h2 = H(ax, 2), tot = axes[ax].vOverall;
+    if(hasPk(h1, ab) && (h1.rms*h1.rms) >= RULES.unbalanceShare*tot*tot && h2.rms < 0.5*h1.rms){
+      add({ key: 'unbalance', axis: ax, level: lvlByAmp(h1.rms, L),
+        title: `Dengesizlik belirtisi — ${ax}`,
+        detail: `1× (${fmt(f1,1)} Hz) = ${fmt(h1.rms)} mm/s; toplam hızın %${Math.round(100*h1.rms*h1.rms/(tot*tot))}'i.`,
+        meaning: 'Titreşimin büyük kısmı tam devir frekansında. En sık sebep fan/rotordaki kütle dengesizliğidir (kir birikmesi, kanat aşınması, eksik balans ağırlığı). Eksenel 1× düşükse dengesizlik, yüksekse kaçıklık ya da eğik mil daha olasıdır.',
+        action: 'Fan kanatlarını temizleyin/kontrol edin. Değer yüksekse yerinde balans yaptırın. Devir değiştirildiğinde 1× genliği devrin karesiyle değişiyorsa dengesizlik kesinleşir.' });
+    }
+  }
+
+  // Kaçıklık: eksenel 1×/2× yüksek ya da radyal 2× güçlü
+  if(f1 > 0){
+    const r1 = Math.max(0, ...radial.map(ax => H(ax, 1).rms));
+    const r2 = Math.max(0, ...radial.map(ax => H(ax, 2).other ? 0 : H(ax, 2).rms));
+    const a1 = axial ? H(axial, 1) : null, a2 = axial ? H(axial, 2) : null;
+    const reasons = [];
+    if(a1 && hasPk(a1, 0.7*ab) && a1.rms >= 0.5*r1) reasons.push(`eksenel 1× = ${fmt(a1.rms)} mm/s`);
+    if(a2 && !a2.other && hasPk(a2, 0.7*ab)) reasons.push(`eksenel 2× = ${fmt(a2.rms)} mm/s`);
+    if(!loose && r2 >= 0.7*ab && r2 >= 0.6*r1) reasons.push(`radyal 2× = ${fmt(r2)} mm/s (1×'in ${fmt(r2/(r1||1),1)} katı)`);
+    if(reasons.length){
+      add({ key: 'misalignment', axis: axial || radial[0], level: lvlByAmp(Math.max(r2, a1 ? a1.rms : 0, a2 ? a2.rms : 0), L),
+        title: 'Kaçıklık (hizasızlık) belirtisi',
+        detail: reasons.join('; ') + '.',
+        meaning: 'Motor ile tahrik edilen makine (kaplin) ekseni tam hizada değil. Eksenel yönde 1× ve 2× yükselir, radyal 2× güçlenir. Eğik mil ve kaplin hasarı da benzer görünür.',
+        action: 'Kaplin hizasını (lazer ya da komparatör) kontrol edin; kaplin lastiklerine bakın. Kayışlı tahrikte kasnak hizasını kontrol edin.' + (poles === 2 ? ' Not: 2 kutuplu motorda radyal 2× elektriksel 2×fe ile karışabilir.' : '') });
+    }
+  }
+
+  // Alt-senkron: 0,3–0,8× arasında tek belirgin tepe (FTF hariç)
+  if(f1 > 0 && !anySki){
+    const code = ctx.bearing && BEARINGS[ctx.bearing];
+    const ftf = code ? code[3]*f1 : null;
+    for(const ax of axisNames){
+      // ISO bandının (10 Hz) altına da bakılır: düşük devirde alt-senkron tepe 10 Hz'in altında kalır.
+      const ln = lineAt(axes[ax].vs, 0.55*f1, 0.25*f1);
+      if(!ln || ln.edge || ln.f < 2.5) continue;
+      if(ftf && Math.abs(ln.f - ftf) < Math.max(0.35, 0.02*ftf)) continue;
+      if(ln.ratio >= RULES.subRatio && ln.rms >= 0.5*ab){
+        add({ key: 'subsync', axis: ax, level: lvlByAmp(ln.rms, L),
+          title: `Alt-senkron titreşim — ${ax}`,
+          detail: `${fmt(ln.f,1)} Hz (${fmt(ln.f/f1,2)}×) = ${fmt(ln.rms)} mm/s.`,
+          meaning: 'Devir frekansının altında bir tepe var. Fanlarda en sık sebep akış türbülansı/stall (damper, kanal sorunu); kayışlı tahrikte kayış frekansı; kaymalı yatakta yağ girdabı olabilir.',
+          action: 'Fan damper/çalışma noktasını ve kayış gerginliğini kontrol edin. Tepe kayış frekansıyla örtüşüyorsa kayışları kontrol edin.' });
+        break;
+      }
+    }
+  }
+
+  // Elektriksel: 2×fe
+  if(fe){
+    for(const ax of axisNames){
+      const ln = lineAt(axes[ax].vs, 2*fe, Math.max(0.4, 2*A[ax].sp.df));
+      if(!ln || ln.edge) continue;
+      // Tepe bir devir harmoniğine 2×fe'den daha yakınsa elektriksel sayılmaz (ör. 4 kutupta 4×).
+      if(f1 > 0 && Math.abs(ln.f - Math.round(ln.f/f1)*f1) < Math.abs(ln.f - 2*fe)) continue;
+      if(ln.ratio >= RULES.subRatio && ln.rms >= 0.5*ab && feFound){
+        add({ key: 'electrical', axis: ax, level: lvlByAmp(ln.rms, L),
+          title: `Elektriksel kaynaklı titreşim (2×fe) — ${ax}`,
+          detail: `${fmt(ln.f,1)} Hz = ${fmt(ln.rms)} mm/s (sürücü frekansı fe ≈ ${fmt(fe,1)} Hz${ctx.feHz > 0 ? ', girilen' : ', ölçümden'}).`,
+          meaning: 'Şebeke/sürücü frekansının iki katında tepe var. Mekanik değil manyetik kaynaklıdır: düzensiz hava aralığı (eksantrik rotor), stator sargı ya da faz dengesizliği, gevşek stator sacı.',
+          action: 'Faz akımlarını ve gerilim dengesini ölçün. Motorun enerjisi kesildiği an bu tepe hemen kayboluyorsa kaynak kesinlikle elektrikseldir.' });
+        break;
+      }
+    }
+  }
+
+  // Rulman: zarf spektrumunda arıza frekansları ve harmonikleri
+  const bearing = ctx.bearing && BEARINGS[ctx.bearing] ? ctx.bearing : null;
+  let bf = null;
+  if(bearing && f1 > 0){
+    const c = BEARINGS[bearing];
+    bf = { BPFO: c[0]*f1, BPFI: c[1]*f1, BSF: 2*c[2]*f1, FTF: c[3]*f1 };
+    const names = { BPFO: 'dış bilezik (BPFO)', BPFI: 'iç bilezik (BPFI)', BSF: 'bilye (2×BSF)', FTF: 'kafes (FTF)' };
+    const meaning = {
+      BPFO: 'Dış bilezikte (sabit halka) yüzey hasarı: bilyeler her geçişte hasarın üstünden darbeyle geçer. Rulman hasarlarının en yaygın türüdür.',
+      BPFI: 'İç bilezikte (milde dönen halka) yüzey hasarı. Hasar mille döndüğü için darbeler 1× ile modüle olur; 1× yan bantları bunu doğrular.',
+      BSF: 'Bilye/makara yüzeyinde hasar. Genelde dış ya da iç bilezik hasarıyla birlikte görülür.',
+      FTF: 'Kafes hasarı ya da kafesin bilyeleri düzensiz taşıması. Genelde ileri evrede görülür.'
+    };
+    const ringLines = [];
+    for(const key of ['BPFO', 'BPFI', 'BSF', 'FTF']){
+      let bestAx = null, best = null;
+      for(const ax of axisNames){
+        const es = axes[ax].es, tol = h => Math.max(0.5, 0.008*h*bf[key]);
+        const hits = [];
+        for(let h = 1; h <= 3; h++){
+          const f = h*bf[key], ln = lineAt(es, f, tol(h));
+          if(!ln || ln.edge || ln.ratio < RULES.envRatio) continue;
+          // Bulunan tepe bir devir harmoniğine (n×) ya da 2×fe katına daha yakınsa rulmana yazılmaz.
+          const dOwn = Math.abs(ln.f - f);
+          const dShaft = Math.abs(ln.f - Math.round(ln.f/f1)*f1);
+          const dFe = fe ? Math.abs(ln.f - Math.max(1, Math.round(ln.f/(2*fe)))*2*fe) : 99;
+          if(dShaft < Math.max(0.5, dOwn) || dFe < Math.max(0.5, dOwn)) continue;
+          // Bilye/kafes tepesi, bulunmuş bir bilezik arızasının yan bandıyla (m×BPFx ± k×1×) çakışıyorsa sayılmaz.
+          if((key === 'BSF' || key === 'FTF') && ringLines.some(r => Math.abs(ln.f - r) < tol(h) + 0.5)) continue;
+          hits.push({ h, ...ln });
+        }
+        const h1 = hits.find(x => x.h === 1);
+        // Bilezik arızasında güçlü tek tepe yeter; bilye/kafeste en az iki harmonik istenir (yanlış alarm riski yüksek).
+        const ok = hits.length >= 2 || (h1 && h1.ratio >= RULES.envStrong && (key === 'BPFO' || key === 'BPFI'));
+        if(ok && (!best || hits.length > best.hits.length || (hits.length === best.hits.length && hits[0].ratio > best.hits[0].ratio))){
+          best = { hits }; bestAx = ax;
+        }
+      }
+      if(!best) continue;
+      const ax = bestAx;
+      if(key === 'BPFO' || key === 'BPFI') for(let m = 1; m <= 3; m++) for(let k = -2; k <= 2; k++) ringLines.push(m*bf[key] + k*f1);
+      let extra = '';
+      if(key === 'BPFI'){
+        const sb = [-1, 1].map(s => lineAt(axes[ax].es, bf.BPFI + s*f1, Math.max(0.6, 0.015*bf.BPFI))).filter(l => l && l.ratio >= RULES.envRatio).length;
+        if(sb) extra = ` 1× yan bandı: ${sb} adet (iç bilezik bulgusunu destekler).`;
+      }
+      const vLn = lineAt(axes[ax].vs, bf[key], Math.max(0.6, 0.015*bf[key]));
+      const late = vLn && vLn.ratio >= RULES.peakRatio && vLn.rms >= 0.3*ab;
+      add({ key: 'bearing_' + key, axis: ax, level: late ? 'uyari' : 'dikkat',
+        title: `Rulman: ${names[key]} — ${ax}`,
+        detail: `Zarf spektrumunda ${best.hits.map(x => `${x.h}× ${fmt(x.f,1)} Hz (taban ×${fmt(x.ratio,1)})`).join(', ')}.${extra}` +
+          (late ? ` Hız spektrumunda da ${fmt(vLn.f,1)} Hz'de ${fmt(vLn.rms)} mm/s tepe var → hasar ilerlemiş olabilir.` : ' Hız spektrumunda henüz görünmüyor → orta evre.'),
+        meaning: meaning[key] + ' Zarf analizi darbelerin tekrarlanma hızını gösterir; bu sensörün bandında (~3 kHz) hasar ancak orta evrede yakalanır.',
+        action: late ? 'Rulman değişimini planlayın; yağlamayı kontrol edin ve ölçüm aralığını kısaltın (haftalık).'
+                     : 'Rulmanı yağlayın ve 1–2 hafta sonra tekrar ölçün; bulgu sürüyor ya da büyüyorsa değişim planlayın.' });
+    }
+  } else if(!bearing) notes.push('Rulman kodu girilmediği için rulman arıza frekansları aranmadı.');
+
+  // Darbe göstergeleri (YF bant sinyalinin crest factor ve kurtosis değeri) — tüm eksenler tek bulguda
+  {
+    const hit = axisNames.filter(ax => axes[ax].kurt >= RULES.kurtWarn || axes[ax].crest >= RULES.crestWarn);
+    if(hit.length){
+      const high = hit.some(ax => axes[ax].kurt >= RULES.kurtHigh || axes[ax].crest >= RULES.crestHigh);
+      const worstAx = hit.reduce((a, b) => axes[b].kurt > axes[a].kurt ? b : a);
+      add({ key: 'impact', axis: worstAx, level: high ? 'uyari' : 'dikkat',
+        title: `Darbe (vuruntu) var — ${hit.join(', ')}`,
+        detail: `${fmt(envLo,0)}–${fmt(envHi,0)} Hz bandında ` + hit.map(ax => `${ax}: crest ${fmt(axes[ax].crest,1)}, kurtosis ${fmt(axes[ax].kurt,1)}`).join(' · ') + ' (normal: crest ≈ 4, kurtosis ≈ 3).',
+        meaning: 'Sinyalde kısa, sivri darbeler var. En sık sebep rulman yüzey hasarı ya da yağsızlıktır; sürtünme, kavitasyon ve gevşek parçalar da darbe üretir.',
+        action: 'Rulman bulgusu da varsa rulmanı izlemeye alın. Yalnızca bu bulgu varsa yağlamayı kontrol edip tekrar ölçün.' });
+    }
+  }
+
+  // VFD taşıyıcı (yalnızca bilgi)
+  if(carrier){
+    const seen = axisNames.filter(ax => { const l = lineAt(axes[ax].sp, carrier, 40); return l && l.ratio >= 5; });
+    if(seen.length) add({ key: 'vfd', axis: seen[0], level: 'bilgi',
+      title: 'Sürücü (VFD) taşıyıcısı görüldü',
+      detail: `${fmt(carrier,0)} Hz civarında tepe (${seen.join(', ')}). Bu bölge YF bant RMS ve zarf analizinin dışında tutuldu.`,
+      meaning: 'Bu titreşim değil, sürücünün anahtarlama frekansının sensöre yansımasıdır. Analizi yanıltmaması için hesaptan çıkarılır.',
+      action: 'Bir şey yapmanıza gerek yok.' });
+  }
+
+  // Genel karar
+  let verdict = 'iyi';
+  const zoneLevel = z => z === 'D' ? 'alarm' : z === 'C' ? 'uyari' : 'iyi';
+  for(const ax of axisNames) verdict = worse(verdict, zoneLevel(axes[ax].zone));
+  for(const f of findings) if(f.level !== 'bilgi') verdict = worse(verdict, f.level);
+  if(anySki && verdict !== 'iyi') notes.push('Ski-slope görüldüğü için hız değerleri olduğundan yüksek olabilir; önce ölçümü tekrarlayın.');
+  if(!L) notes.push('Motor gücü girilmediği için ISO bölgesi hesaplanmadı (eşikler için 1,4 mm/s varsayıldı).');
+  if(f1 > 0 && !f1Measured) {}
+  if(fe && !ctx.feHz && !feFound) notes.push(`Sürücü frekansı ölçümden bulunamadı; fe ≈ ${fmt(fe,1)} Hz (devir × kutup / 2) varsayıldı.`);
+
+  return { fs, f1, f1Measured, fe, feFound, fLowV, envLo, envHi, iso: L, axes, findings, verdict, notes, bf, bearing, axial };
+}
+
+// ---------- Test sinyalleri (cevabı bilinen) ----------
+function makeRng(seed){
+  let s = seed >>> 0 || 1;
+  const u = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return (s + 0.5)/4294967296; };
+  return () => Math.sqrt(-2*Math.log(u()))*Math.cos(2*Math.PI*u());
+}
+const TEST_SCENARIOS = {
+  saglam:      { label: 'Sağlam motor (VFD\'li)', expect: [] },
+  dengesizlik: { label: 'Dengesizlik', expect: ['unbalance'] },
+  kaciklik:    { label: 'Kaçıklık', expect: ['misalignment'] },
+  gevseklik:   { label: 'Mekanik gevşeklik', expect: ['looseness'] },
+  bpfo:        { label: 'Rulman dış bilezik (BPFO)', expect: ['bearing_BPFO'], allow: ['impact'] },
+  bpfi:        { label: 'Rulman iç bilezik (BPFI)', expect: ['bearing_BPFI'], allow: ['impact'] },
+  altsenkron:  { label: 'Alt-senkron (fan türbülansı/kayış)', expect: ['subsync'] },
+  elektrik:    { label: 'Elektriksel (2×fe)', expect: ['electrical'] },
+  skislope:    { label: 'Kötü montaj (ski-slope)', expect: ['skislope'] }
+};
+const TEST_CTX = { fs: FS_DEFAULT, rpm: 1480, poles: 4, kw: 55, foundation: 'rijit', bearing: '6313', carrierHz: 2000, axialAxis: 'Z' };
+
+function makeTestSignal(name, o = {}){
+  const fs = o.fs || FS_DEFAULT, n = o.n || 12826, rpm = o.rpm || 1480, p = o.poles || 4, slip = 0.013;
+  const f1 = rpm/60, fe = p*f1/(2*(1 - slip)), carrier = o.carrierHz == null ? 2000 : o.carrierHz;
+  const rnd = makeRng(o.seed || 12345);
+  const ax = { X: new Float64Array(n), Y: new Float64Array(n), Z: new Float64Array(n) };
+  const tone = (arr, f, vRms, ph = 0) => { // hız RMS (mm/s) → ivme (g)
+    const aPk = vRms*Math.SQRT2*2*Math.PI*f/G_MMS2;
+    for(let i = 0; i < n; i++) arr[i] += aPk*Math.sin(2*Math.PI*f*i/fs + ph);
+  };
+  const gTone = (arr, f, gRms) => { for(let i = 0; i < n; i++) arr[i] += gRms*Math.SQRT2*Math.sin(2*Math.PI*f*i/fs); };
+  for(const k of ['X', 'Y', 'Z']) for(let i = 0; i < n; i++) ax[k][i] = 0.01*rnd() + (k === 'X' ? 1 : 0); // X: yerçekimi (MEMS)
+  tone(ax.X, f1, 0.8); tone(ax.Y, f1, 0.7, 1.5); tone(ax.Z, f1, 0.4, 0.7);
+  tone(ax.X, 2*f1, 0.3); tone(ax.Y, 2*f1, 0.25); tone(ax.Z, 2*f1, 0.2);
+  for(const k of ['X', 'Y', 'Z']) tone(ax[k], 2*fe, 0.2, 0.3);
+  if(carrier) for(const k of ['X', 'Y', 'Z']){ gTone(ax[k], carrier, 0.08); gTone(ax[k], carrier - 2*fe, 0.03); gTone(ax[k], carrier + 2*fe, 0.03); }
+  const c = BEARINGS['6313'];
+  const impulses = (fd, amp, mod) => {
+    const fr = 1200, tau = 0.0025, len = Math.ceil(6*tau*fs);
+    for(let j = 0; ; j++){
+      const t0 = (j + 0.01*rnd())/fd; const i0 = Math.round(t0*fs); if(i0 >= n) break;
+      const m = mod ? mod(t0) : 1;
+      for(const [k, s] of [['X', 1], ['Y', 0.7], ['Z', 0.35]]){
+        for(let i = 0; i < len && i0 + i < n; i++){ const t = i/fs; ax[k][i0+i] += s*amp*m*Math.exp(-t/tau)*Math.sin(2*Math.PI*fr*t); }
+      }
+    }
+  };
+  switch(name){
+    case 'dengesizlik': tone(ax.X, f1, 6.5); tone(ax.Y, f1, 5.5, 1.6); break;
+    case 'kaciklik': tone(ax.X, f1, 1.5); tone(ax.X, 2*f1, 3.0); tone(ax.Y, 2*f1, 2.6, 1); tone(ax.Z, f1, 2.5, 0.4); tone(ax.Z, 2*f1, 2.0, 0.9); tone(ax.X, 3*f1, 0.8); break;
+    case 'gevseklik': {
+      const v = [1.2, 1.6, 1.4, 1.3, 1.1, 1.0, 0.9, 0.8];
+      v.forEach((a, i) => { tone(ax.X, (i+1)*f1, a, i); tone(ax.Y, (i+1)*f1, 0.8*a, 2*i); });
+      tone(ax.X, 1.5*f1, 0.6); tone(ax.X, 2.5*f1, 0.6, 1); break;
+    }
+    case 'bpfo': impulses(c[0]*f1, 0.6); break;
+    case 'bpfi': impulses(c[1]*f1, 0.6, t => 0.55 + 0.45*Math.cos(2*Math.PI*f1*t)); break;
+    case 'altsenkron': tone(ax.X, 0.47*f1, 3.0); tone(ax.Y, 0.47*f1, 2.4, 1); break;
+    case 'elektrik': for(const k of ['X', 'Y', 'Z']) tone(ax[k], 2*fe, 3.0, 0.5); break;
+    case 'skislope':
+      for(let f = 4; f <= 18; f += 0.37) for(const k of ['X', 'Y']) tone(ax[k], f, 1.4*Math.pow(8/f, 2), 6.28*Math.abs(rnd()));
+      break;
+  }
+  return ax;
+}
+
+const FAULT_KEYS = ['unbalance', 'misalignment', 'looseness', 'subsync', 'electrical', 'skislope', 'impact', 'bearing_BPFO', 'bearing_BPFI', 'bearing_BSF', 'bearing_FTF'];
+function selfTest(){
+  const rows = [];
+  for(const [name, sc] of Object.entries(TEST_SCENARIOS)){
+    const r = analyzeMeasurement(makeTestSignal(name, TEST_CTX), TEST_CTX);
+    const keys = [...new Set(r.findings.map(f => f.key))];
+    const missing = sc.expect.filter(k => !keys.includes(k));
+    const extra = keys.filter(k => FAULT_KEYS.includes(k) && !sc.expect.includes(k) && !(sc.allow || []).includes(k));
+    rows.push({ name, label: sc.label, ok: !missing.length && !extra.length, found: keys, missing, extra, verdict: r.verdict });
+  }
+  return rows;
+}
+// ---------- Ölçüm kalitesi (ham int16 üzerinde) ----------
+function qualityCheck(raw){
+  const issues = [];
+  for(const ax of Object.keys(raw)){
+    const r = raw[ax]; let clip = 0, s = 0, s2 = 0, run = 1, maxRun = 1;
+    for(let i = 0; i < r.length; i++){
+      const v = r[i]; if(Math.abs(v) >= 32760) clip++; s += v; s2 += v*v;
+      if(i && v === r[i-1]){ run++; if(run > maxRun) maxRun = run; } else run = 1;
+    }
+    const std = Math.sqrt(Math.max(0, s2/r.length - (s/r.length)**2));
+    if(clip > 3) issues.push(`${ax}: sensör doyuma girmiş (${clip} örnek ±20 g sınırında) — darbe/çarpma olabilir, ölçümü tekrarlayın.`);
+    if(std < 3) issues.push(`${ax}: sinyal neredeyse sıfır — makine duruyor olabilir ya da sensör oturmamış.`);
+    else if(maxRun > 50) issues.push(`${ax}: veri takılması (${maxRun} örnek aynı değer) — ölçümü tekrarlayın.`);
+  }
+  return issues;
+}
+/*CORE-END*/
+
+
+// ============================================================
+// ARAYÜZ
+// ============================================================
+const APP_VERSION = '2026-12-10.1';
+const $ = id => document.getElementById(id);
+$('ver').textContent = APP_VERSION;
+
+function log(msg, cls){
+  const t = new Date().toLocaleTimeString('tr-TR');
+  const el = document.createElement('div');
+  el.textContent = `[${t}] ${msg}`; if(cls) el.className = cls === 'err' ? 'bad' : '';
+  $('log').prepend(el);
+}
+function setStatus(text, mode){ $('status').textContent = text; $('dot').className = 'dot ' + (mode || ''); }
+function setProgress(p){
+  const w = $('prog'); if(p == null){ w.classList.remove('show'); return; }
+  w.classList.add('show'); w.firstElementChild.style.width = p + '%';
+}
+function esc(v){ return String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// ---------- Parametreler ----------
+Object.keys(BEARINGS).forEach(k => { const o = document.createElement('option'); o.value = o.textContent = k; $('pBearing').appendChild(o); });
+Object.entries(TEST_SCENARIOS).forEach(([k, v]) => { const o = document.createElement('option'); o.value = k; o.textContent = v.label; $('testSel').appendChild(o); });
+const PARAM_IDS = ['pLabel', 'pRpm', 'pPoles', 'pFe', 'pKw', 'pFound', 'pBearing', 'pCarrier', 'pAxial'];
+try{
+  const s = JSON.parse(localStorage.getItem('ws300basit.params') || 'null');
+  if(s) PARAM_IDS.forEach(id => { if(s[id] != null) $(id).value = s[id]; });
+}catch(e){}
+PARAM_IDS.forEach(id => $(id).addEventListener('change', () => {
+  try{ localStorage.setItem('ws300basit.params', JSON.stringify(Object.fromEntries(PARAM_IDS.map(i => [i, $(i).value])))); }catch(e){}
+}));
+function readCtx(fs){
+  const num = id => { const v = parseFloat(String($(id).value).replace(',', '.')); return isFinite(v) ? v : 0; };
+  return { fs, rpm: num('pRpm'), poles: num('pPoles') || 4, feHz: num('pFe'), kw: num('pKw'),
+    foundation: $('pFound').value, bearing: $('pBearing').value, carrierHz: num('pCarrier'), axialAxis: $('pAxial').value };
+}
+
+// ---------- Ölçüm verisi ----------
+let current = null;   // { source, label, date, fs, raw:{X,Y,Z:Int16Array} }
+let result = null, chartAxis = 'X';
+
+function setCurrent(c){
+  current = c;
+  $('btnReanalyze').disabled = false; $('btnSave').disabled = false;
+  analyzeCurrent();
+}
+function rawToG(raw){ const g = {}; for(const ax of Object.keys(raw)){ const r = raw[ax], a = new Float64Array(r.length); for(let i = 0; i < r.length; i++) a[i] = r[i]*SCALE_G_PER_LSB; g[ax] = a; } return g; }
+function gToRaw(g){ const raw = {}; for(const ax of Object.keys(g)){ const a = g[ax], r = new Int16Array(a.length); for(let i = 0; i < a.length; i++) r[i] = Math.max(-32768, Math.min(32767, Math.round(a[i]/SCALE_G_PER_LSB))); raw[ax] = r; } return raw; }
+
+function analyzeCurrent(){
+  if(!current) return;
+  const t0 = performance.now();
+  const ctx = readCtx(current.fs);
+  const issues = qualityCheck(current.raw);
+  result = analyzeMeasurement(rawToG(current.raw), ctx);
+  result.quality = issues;
+  log(`Analiz: ${current.label || current.source} · ${Math.round(performance.now() - t0)} ms · karar ${result.verdict}`);
+  issues.forEach(q => log('Kalite: ' + q, 'err'));
+  renderResult();
+}
+
+// ---------- Sonuç ekranı ----------
+const LV_TEXT = { iyi: 'İYİ', bilgi: 'BİLGİ', dikkat: 'DİKKAT', uyari: 'UYARI', alarm: 'ALARM' };
+const LV_MSG = {
+  iyi: 'Titreşim seviyesi normal, belirgin arıza belirtisi yok.',
+  dikkat: 'Erken belirti var. Makine çalışabilir; bulguyu takip edin.',
+  uyari: 'Belirgin sorun var. Bakım planlayın, ölçüm aralığını kısaltın.',
+  alarm: 'Titreşim hasar riski seviyesinde. En kısa sürede müdahale edin.'
+};
+function renderResult(){
+  const r = result; $('results').classList.remove('hidden');
+  const fe = r.fe ? `fe ${fmt(r.fe,1)} Hz${r.feFound || readCtx(r.fs).feHz ? '' : ' (tahmini)'}` : '';
+  $('verdict').className = 'verdict lv-' + r.verdict;
+  $('verdict').innerHTML = `<div class="t">${LV_TEXT[r.verdict]}</div><div class="m">${LV_MSG[r.verdict] || ''}</div>
+    <div class="m" style="color:var(--dim)">${esc(current.label || '')} · ${esc(current.source === 'test' ? 'TEST SİNYALİ' : current.source === 'file' ? 'dosyadan' : 'sensörden')} · ${new Date(current.date).toLocaleString('tr-TR')}<br>
+    1× ${fmt(r.f1,2)} Hz (${fmt(r.f1*60,0)} rpm${r.f1Measured ? ', ölçümden' : ', girilen'}) · ${fe} · fs ${r.fs} Hz${r.iso ? ' · ' + esc(r.iso.name) : ''}</div>`;
+  if(r.quality && r.quality.length) $('verdict').innerHTML += `<div class="m" style="color:var(--red)">⚠ ${r.quality.map(esc).join('<br>⚠ ')}</div>`;
+
+  const axs = Object.keys(r.axes);
+  let h = `<tr><th>Eksen</th><th>Hız mm/s</th><th>ISO</th><th>g RMS</th><th>YF g</th><th>Crest</th><th>Kurt.</th></tr>`;
+  for(const ax of axs){
+    const a = r.axes[ax];
+    h += `<tr><td>${ax} <span style="color:var(--dim);font-size:11px">${a.role}</span></td><td><b>${fmt(a.vOverall)}</b></td>
+      <td>${a.zone ? `<span class="zone z${a.zone}">${a.zone}</span>` : '—'}</td><td>${fmt(a.gRms,3)}</td><td>${fmt(a.hfRms,3)}</td>
+      <td>${fmt(a.crest,1)}</td><td>${fmt(a.kurt,1)}</td></tr>`;
+  }
+  $('axTable').innerHTML = h;
+
+  const order = ['alarm', 'uyari', 'dikkat', 'bilgi'];
+  const list = r.findings.slice().sort((a, b) => order.indexOf(a.level) - order.indexOf(b.level));
+  $('findings').innerHTML = list.length ? list.map(f => `<div class="finding lv-${f.level}" style="background:var(--panel-2)">
+      <div class="h"><b style="color:var(--text)">${esc(f.title)}</b><span class="chip lv-${f.level}">${LV_TEXT[f.level]}</span></div>
+      <div class="d">${esc(f.detail)}</div>
+      <div class="x"><b>Ne anlama gelir:</b> ${esc(f.meaning)}</div>
+      <div class="x"><b>Ne yapılmalı:</b> ${esc(f.action)}</div></div>`).join('')
+    : `<div class="hint" style="color:var(--green)">Belirgin arıza belirtisi bulunmadı.</div>`;
+  $('notes').innerHTML = r.notes.map(n => '• ' + esc(n)).join('<br>');
+
+  if(!r.axes[chartAxis]) chartAxis = axs[0];
+  $('axTabs').innerHTML = axs.map(ax => `<button data-ax="${ax}" class="${ax === chartAxis ? 'on' : ''}">${ax} · ${r.axes[ax].role}</button>`).join('');
+  $('axTabs').querySelectorAll('button').forEach(b => b.onclick = () => { chartAxis = b.dataset.ax; renderResult(); });
+  drawCharts();
+}
+
+// ---------- Grafikler (kütüphanesiz) ----------
+function drawCharts(){
+  if(!result) return;
+  const r = result, a = r.axes[chartAxis], nyq = r.fs/2;
+  const harm = [];
+  if(r.f1 > 0) for(let n = 1; n <= 10; n++) harm.push({ f: n*r.f1, label: n + '×', color: n === 1 ? '#3dffa0' : '#2f8f62' });
+  if(r.fe) harm.push({ f: 2*r.fe, label: '2fe', color: '#c79bff' });
+  drawChart($('cVel'), $('oVel'), { sp: a.vs, fMin: 0, fMax: +$('rVel').value, unit: 'mm/s', dec: 2, markers: harm, f1: r.f1 });
+  const accMax = +$('rAcc').value || nyq;
+  const accMk = [];
+  const car = readCtx(r.fs).carrierHz; if(car > 0 && car < nyq) accMk.push({ f: car, label: 'VFD', color: '#ff5d5d' });
+  drawChart($('cAcc'), $('oAcc'), { sp: a.sp, fMin: 0, fMax: accMax, unit: 'g', dec: 4, markers: accMk, band: [r.envLo, r.envHi], f1: r.f1 });
+  const envMk = [];
+  if(r.f1 > 0) envMk.push({ f: r.f1, label: '1×', color: '#3dffa0' });
+  if(r.bf){
+    const col = { BPFO: '#ffb238', BPFI: '#ff5d5d', BSF: '#5ec8ff', FTF: '#c79bff' };
+    for(const k of ['BPFO', 'BPFI', 'BSF', 'FTF']) for(let h = 1; h <= 3; h++)
+      envMk.push({ f: h*r.bf[k], label: (h > 1 ? h : '') + (k === 'BSF' ? '2BSF' : k), color: col[k], dash: h > 1 });
+  }
+  drawChart($('cEnv'), $('oEnv'), { sp: a.es, fMin: 0, fMax: +$('rEnv').value, unit: 'g', dec: 4, markers: envMk, f1: r.f1 });
+}
+['rVel', 'rAcc', 'rEnv'].forEach(id => $(id).addEventListener('change', drawCharts));
+window.addEventListener('resize', () => { clearTimeout(window._rz); window._rz = setTimeout(drawCharts, 150); });
+
+function drawChart(cv, out, o){
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, Hh = cv.clientHeight;
+  cv.width = Math.round(W*dpr); cv.height = Math.round(Hh*dpr);
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, Hh);
+  const L = 44, R = 8, T = 16, B = 22, pw = W - L - R, ph = Hh - T - B;
+  const sp = o.sp, df = sp.df, k0 = Math.max(1, Math.floor(o.fMin/df)), k1 = Math.min(sp.amp.length - 1, Math.ceil(o.fMax/df));
+  let ymax = 0; for(let k = k0; k <= k1; k++) if(sp.amp[k] > ymax) ymax = sp.amp[k];
+  ymax = ymax*1.12 || 1;
+  const X = f => L + (f - o.fMin)/(o.fMax - o.fMin)*pw, Y = v => T + ph - v/ymax*ph;
+  g.font = '10px ui-monospace,monospace'; g.fillStyle = '#869489'; g.strokeStyle = '#1b241f'; g.lineWidth = 1;
+  for(let i = 0; i <= 4; i++){ const v = ymax*i/4, y = Y(v); g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.fillText(v.toFixed(v < 0.01 ? 4 : v < 1 ? 3 : 1), 2, y + 3); }
+  const step = niceStep((o.fMax - o.fMin)/6);
+  for(let f = Math.ceil(o.fMin/step)*step; f <= o.fMax; f += step){ const x = X(f); g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke(); g.fillText(String(f), x - 8, Hh - 6); }
+  if(o.band){ g.fillStyle = 'rgba(61,255,160,0.07)'; const a = X(Math.max(o.fMin, o.band[0])), b = X(Math.min(o.fMax, o.band[1])); if(b > a) g.fillRect(a, T, b - a, ph); }
+  // Etiketler çakışmasın: sıralı yazılır, öncekine çok yakınsa bir alt satıra iner (en fazla 3 satır), yer yoksa yazılmaz.
+  const lastX = [-1e9, -1e9, -1e9];
+  for(const m of (o.markers || []).slice().sort((a, b) => a.f - b.f)){
+    if(m.f < o.fMin || m.f > o.fMax) continue;
+    const x = X(m.f); g.strokeStyle = m.color; g.globalAlpha = 0.55; g.setLineDash(m.dash ? [3, 3] : []);
+    g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+    const w = g.measureText(m.label).width + 4, row = lastX.findIndex(lx => x >= lx);
+    if(row >= 0){ g.fillStyle = m.color; g.fillText(m.label, x + 2, T + 9 + row*11); lastX[row] = x + w; }
+  }
+  // Her piksel sütununda en büyük değer (tepeler kaybolmasın)
+  g.strokeStyle = '#5ec8ff'; g.lineWidth = 1.2; g.beginPath();
+  let px = -1, colMax = 0, started = false;
+  for(let k = k0; k <= k1; k++){
+    const x = Math.round(X(k*df));
+    if(x !== px && px >= 0){ const y = Y(colMax); started ? g.lineTo(px, y) : (g.moveTo(px, y), started = true); colMax = 0; }
+    px = x; colMax = Math.max(colMax, sp.amp[k]);
+  }
+  if(px >= 0) g.lineTo(px, Y(colMax)); g.stroke();
+  cv._chart = { o, X, Y, L, pw, ymax };
+  out.textContent = 'Bir tepeye dokunun';
+  if(cv._sel != null) markSel(cv, out, cv._sel);
+}
+function niceStep(raw){ const p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw/p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10)*p; }
+function markSel(cv, out, f){
+  const c = cv._chart, o = c.o; if(f < o.fMin || f > o.fMax) return;
+  const ln = lineAt(o.sp, f, Math.max(2*o.sp.df, (o.fMax - o.fMin)/c.pw*8));
+  if(!ln) return;
+  const g = cv.getContext('2d'), x = c.X(ln.f);
+  g.strokeStyle = '#ffffff'; g.globalAlpha = 0.8; g.beginPath(); g.moveTo(x, 16); g.lineTo(x, cv.clientHeight - 22); g.stroke(); g.globalAlpha = 1;
+  const ord = o.f1 > 0 ? ` · ${fmt(ln.f/o.f1, 2)}×` : '';
+  out.textContent = `${fmt(ln.f, 1)} Hz · ${fmt(ln.rms, o.dec)} ${o.unit}${ord} · taban ×${fmt(ln.ratio, 1)}`;
+}
+['cVel', 'cAcc', 'cEnv'].forEach((id, i) => {
+  const cv = $(id), out = $(['oVel', 'oAcc', 'oEnv'][i]);
+  cv.addEventListener('click', e => {
+    const c = cv._chart; if(!c) return;
+    const rect = cv.getBoundingClientRect(), x = e.clientX - rect.left;
+    const f = c.o.fMin + (x - c.L)/c.pw*(c.o.fMax - c.o.fMin);
+    cv._sel = f; drawChart(cv, out, c.o);
+  });
+});
+
+// ---------- Test sinyali / öz-test ----------
+$('btnTest').onclick = () => {
+  const name = $('testSel').value, ctx = readCtx(FS_DEFAULT);
+  const g = makeTestSignal(name, { fs: FS_DEFAULT, rpm: ctx.rpm || 1480, poles: ctx.poles, carrierHz: ctx.carrierHz });
+  setCurrent({ source: 'test', label: 'Test: ' + TEST_SCENARIOS[name].label, date: Date.now(), fs: FS_DEFAULT, raw: gToRaw(g) });
+  if(name.startsWith('bp') && ctx.bearing !== '6313') log('Not: rulman test sinyalleri 6313 rulmanına göre üretilir; teşhis için rulman kodunu 6313 seçin.', 'err');
+  $('results').scrollIntoView({ behavior: 'smooth' });
+};
+$('btnSelfTest').onclick = () => {
+  const box = $('selfTestOut'); box.classList.remove('hidden');
+  box.innerHTML = '<h2>Öz-test</h2><div class="hint">Çalışıyor…</div>';
+  setTimeout(() => {
+    const t0 = performance.now(), rows = selfTest(), pass = rows.filter(r => r.ok).length;
+    box.innerHTML = `<h2>Öz-test — ${pass}/${rows.length} geçti</h2>
+      <div class="hint">Sabit ayarlarla (1480 rpm, 4 kutup, 55 kW rijit, 6313, 2 kHz taşıyıcı, eksenel Z) her senaryo üretilir ve analiz edilir. Beklenen bulgu çıkmalı, başka arıza bulgusu çıkmamalı.</div>
+      <div class="tablewrap"><table><tr><th>Senaryo</th><th>Sonuç</th><th>Bulunan</th></tr>${rows.map(r =>
+        `<tr><td>${esc(r.label)}</td><td class="${r.ok ? 'ok' : 'bad'}">${r.ok ? 'GEÇTİ' : 'KALDI'}</td><td style="font-size:11.5px">${esc(r.found.join(', ') || '—')}${r.missing.length ? ' · eksik: ' + esc(r.missing.join(', ')) : ''}${r.extra.length ? ' · fazla: ' + esc(r.extra.join(', ')) : ''}</td></tr>`).join('')}</table></div>
+      <div class="hint">${Math.round(performance.now() - t0)} ms</div>`;
+    log(`Öz-test: ${pass}/${rows.length}`);
+  }, 30);
+};
+
+// ---------- Dosya kaydet / aç ----------
+function i16ToB64(a){ const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for(let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+function b64ToI16(b){ const s = atob(b), u = new Uint8Array(s.length); for(let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Int16Array(u.buffer); }
+$('btnSave').onclick = () => {
+  if(!current) return;
+  const doc = { format: 'ws300-basit-v1', app: APP_VERSION, source: current.source, label: $('pLabel').value || current.label || '',
+    date: new Date(current.date).toISOString(), fs: current.fs, scaleGPerLsb: SCALE_G_PER_LSB, params: readCtx(current.fs),
+    raw: Object.fromEntries(Object.entries(current.raw).map(([k, v]) => [k, i16ToB64(v)])) };
+  const name = ((doc.label || 'olcum').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().replace(/\s+/g, '_') || 'olcum') + '_' + doc.date.slice(0, 16).replace(/[:T]/g, '-') + '.json';
+  const url = URL.createObjectURL(new Blob([JSON.stringify(doc)], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  log('Ölçüm indirildi: ' + name);
+};
+$('btnLoad').onclick = () => $('fileIn').click();
+$('fileIn').onchange = async () => {
+  const f = $('fileIn').files[0]; if(!f) return;
+  try{
+    const doc = JSON.parse(await f.text());
+    if(doc.format !== 'ws300-basit-v1' || !doc.raw) throw new Error('Tanınmayan dosya biçimi');
+    if(doc.params){
+      const p = doc.params, set = (id, v) => { if(v != null && v !== 0 && v !== '') $(id).value = v; };
+      set('pRpm', p.rpm); set('pPoles', p.poles); $('pFe').value = p.feHz || ''; set('pKw', p.kw); set('pFound', p.foundation);
+      $('pBearing').value = p.bearing || ''; $('pCarrier').value = p.carrierHz || 0; set('pAxial', p.axialAxis);
+    }
+    if(doc.label) $('pLabel').value = doc.label;
+    const raw = Object.fromEntries(Object.entries(doc.raw).map(([k, v]) => [k, b64ToI16(v)]));
+    setCurrent({ source: 'file', label: doc.label || f.name, date: Date.parse(doc.date) || Date.now(), fs: doc.fs || FS_DEFAULT, raw });
+    log('Dosya açıldı: ' + f.name);
+  }catch(e){ log('Dosya açılamadı: ' + e.message, 'err'); alert('Dosya açılamadı: ' + e.message); }
+  $('fileIn').value = '';
+};
+$('btnReanalyze').onclick = analyzeCurrent;
+
+// ============================================================
+// WS300 BLE (protokol: APK çözümlemesi, sahada doğrulandı)
+// ============================================================
+const BASE = '-5b49-42cb-9683-3a68b834786f';
+const SVC_CONFIG = '90829500' + BASE, CHR_CONFIG = '90829501' + BASE;
+const SVC_TRIGGER = '90829700' + BASE, CHR_TRIGGER = '90829703' + BASE;
+const SVC_DATA = '90829600' + BASE;
+const CHAR_MAP = {
+  ['90829601' + BASE]: { axis: 'Z', role: 'data' }, ['90829603' + BASE]: { axis: 'Z', role: 'count' },
+  ['90829604' + BASE]: { axis: 'X', role: 'data' }, ['90829605' + BASE]: { axis: 'X', role: 'count' },
+  ['90829606' + BASE]: { axis: 'Y', role: 'data' }, ['90829607' + BASE]: { axis: 'Y', role: 'count' }
+};
+const CONFIG_BYTES = new Uint8Array([0, 1, 4, 0, 0, 50, 0, 0]);
+const TRIGGER_BYTES = new Uint8Array([1]);
+let device = null, server = null, measuring = false, notifyChars = [];
+let buf = null, expected = null, lastPkt = null, triggered = false, abortWait = null;
+
+async function writeChar(ch, bytes){ if(ch.writeValueWithoutResponse) await ch.writeValueWithoutResponse(bytes); else await ch.writeValue(bytes); }
+
+$('btnConnect').onclick = async () => {
+  if(!navigator.bluetooth){ setStatus('Bu tarayıcıda Web Bluetooth yok (Android Chrome kullanın)', 'err'); return; }
+  try{
+    setStatus('Sensör seçiliyor…', 'busy');
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: 'CTC' }, { namePrefix: 'WS300' }, { services: [SVC_DATA] }],
+      optionalServices: [SVC_CONFIG, SVC_TRIGGER, SVC_DATA]
+    });
+    device.addEventListener('gattserverdisconnected', () => {
+      setStatus('Bağlantı koptu', 'err'); $('btnConnect').textContent = 'Bağlan'; notifyChars = [];
+      if(abortWait) abortWait(new Error('Ölçüm sırasında bağlantı koptu'));
+    });
+    setStatus('Bağlanıyor…', 'busy');
+    server = await device.gatt.connect();
+    setStatus('Bağlı: ' + (device.name || 'WS300'), 'on');
+    $('btnConnect').textContent = 'Değiştir'; $('btnMeasure').disabled = false;
+    log('Bağlandı: ' + (device.name || 'WS300'));
+  }catch(e){ setStatus('Bağlantı başarısız', 'err'); log('Bağlantı hatası: ' + e.message, 'err'); }
+};
+
+async function cleanupNotify(){
+  for(const ch of notifyChars){ try{ ch.removeEventListener('characteristicvaluechanged', onNotify); await ch.stopNotifications(); }catch(e){} }
+  notifyChars = [];
+}
+function onNotify(ev){
+  const info = CHAR_MAP[ev.target.uuid]; if(!info || !triggered) return; // tetikten önceki eski bildirimler yok sayılır
+  const dv = ev.target.value;
+  if(info.role === 'count'){ const v = dv.getInt8(0); expected[info.axis] = v < 0 ? 256 + v : v; return; }
+  const seq = dv.getUint16(0, true);
+  if(buf[info.axis].has(seq)) return;
+  buf[info.axis].set(seq, new Uint8Array(dv.buffer.slice(dv.byteOffset + 2, dv.byteOffset + dv.byteLength)));
+  lastPkt[info.axis] = Date.now();
+  const tot = buf.X.size + buf.Y.size + buf.Z.size; setProgress(Math.min(100, Math.round(tot/318*100)));
+}
+function waitDone(timeout){
+  return new Promise((res, rej) => {
+    const t0 = Date.now();
+    const iv = setInterval(() => {
+      const done = ['X', 'Y', 'Z'].every(a => expected[a] != null && buf[a].size >= expected[a] + 1 && Date.now() - lastPkt[a] >= 250);
+      if(done){ clearInterval(iv); abortWait = null; res(); }
+      else if(Date.now() - t0 > timeout){ clearInterval(iv); abortWait = null;
+        rej(new Error('Zaman aşımı (' + ['X', 'Y', 'Z'].map(a => `${a}:${buf[a].size}/${expected[a] != null ? expected[a] + 1 : '?'}`).join(' ') + ')')); }
+    }, 100);
+    abortWait = e => { clearInterval(iv); abortWait = null; rej(e); };
+  });
+}
+$('btnMeasure').onclick = async () => {
+  if(measuring || !server || !server.connected){ if(!measuring) log('Sensör bağlı değil.', 'err'); return; }
+  measuring = true; $('btnMeasure').disabled = true;
+  buf = { X: new Map(), Y: new Map(), Z: new Map() }; expected = { X: null, Y: null, Z: null }; lastPkt = { X: 0, Y: 0, Z: 0 }; triggered = false;
+  await cleanupNotify(); setProgress(0);
+  try{
+    setStatus('Ayar yazılıyor…', 'busy');
+    const cfg = await (await server.getPrimaryService(SVC_CONFIG)).getCharacteristic(CHR_CONFIG);
+    await writeChar(cfg, CONFIG_BYTES);
+    let fs = FS_DEFAULT;
+    try{ const v = await cfg.readValue(); if(v.byteLength >= 16){ const f = v.getUint16(14, true); if(f >= 3000 && f <= 20000) fs = f; } }catch(e){}
+    log('Örnekleme hızı: ' + fs + ' Hz');
+    const ds = await server.getPrimaryService(SVC_DATA);
+    for(const uuid of Object.keys(CHAR_MAP)){
+      const ch = await ds.getCharacteristic(uuid);
+      ch.addEventListener('characteristicvaluechanged', onNotify); await ch.startNotifications(); notifyChars.push(ch);
+    }
+    const trig = await (await server.getPrimaryService(SVC_TRIGGER)).getCharacteristic(CHR_TRIGGER);
+    triggered = true; await writeChar(trig, TRIGGER_BYTES);
+    setStatus('Ölçüm alınıyor… sensörü oynatmayın', 'busy');
+    await waitDone(15000);
+    await cleanupNotify();
+    const raw = {};
+    for(const ax of ['X', 'Y', 'Z']){
+      const seqs = [...buf[ax].keys()].sort((a, b) => a - b);
+      for(let i = 1; i < seqs.length; i++) if(seqs[i] !== seqs[i-1] + 1) throw new Error(`${ax}: paket kaybı (sıra ${seqs[i-1] + 1}) — ölçümü tekrarlayın`);
+      let n = 0; seqs.forEach(s => n += buf[ax].get(s).length);
+      const m = new Uint8Array(n); let o = 0; seqs.forEach(s => { m.set(buf[ax].get(s), o); o += buf[ax].get(s).length; });
+      raw[ax] = new Int16Array(m.buffer, 0, Math.floor(n/2)).slice();
+    }
+    log(`Ölçüm tamam: ${raw.X.length} örnek/eksen`);
+    setStatus('Bağlı: ' + (device.name || 'WS300') + ' — ölçüm tamam', 'on');
+    setCurrent({ source: 'sensor', label: $('pLabel').value || 'Ölçüm', date: Date.now(), fs, raw });
+    $('results').scrollIntoView({ behavior: 'smooth' });
+  }catch(e){
+    log('Ölçüm hatası: ' + e.message, 'err'); setStatus('Ölçüm başarısız: ' + e.message, 'err'); await cleanupNotify();
+  }finally{
+    measuring = false; setProgress(null); $('btnMeasure').disabled = !(server && server.connected);
+  }
+};
+window.addEventListener('error', e => log('Hata: ' + e.message, 'err'));
+</script>
+</body>
+</html>

@@ -130,10 +130,15 @@
       <div class="hint">
         <b>Hız (mm/s RMS):</b> Makinenin genel titreşim şiddeti; ISO bölgesi bununla belirlenir (10–1000 Hz, 600 rpm altında 2–1000 Hz). Dengesizlik, kaçıklık, gevşeklik burada görünür.<br>
         <b>g RMS:</b> Ham ivmenin (0–3 kHz) RMS değeri, DC ve yerçekimi çıkarılmış.<br>
-        <b>YF g:</b> Yüksek frekans bandının ivme RMS'i (VFD taşıyıcısı dışarıda). Rulman ve yağlama sorunlarında yükselir; mutlak değerinden çok aynı noktadaki trendi önemlidir.<br>
+        <b>YF g:</b> Yüksek frekans bandının ivme RMS'i (VFD taşıyıcısı dışarıda). Rulman ve yağlama sorunlarında yükselir. Sensörün frekans tepkisi yalnızca 0,5 Hz – 1 kHz arasında ±%10 düzdür; üstünde rezonans nedeniyle olduğundan yüksek okur (en çok X ekseni). Bu yüzden mutlak değerine değil, aynı noktadaki trendine bakın.<br>
         <b>Crest / Kurtosis:</b> YF bandındaki darbelilik. Normal: crest ≈ 3–4, kurtosis ≈ 3. Yükselmesi darbe (rulman hasarı, yağsızlık) demektir.
       </div>
     </details>
+  </section>
+  <section class="panel hidden" id="cfgPanel">
+    <h2>Sensör ayar cevabı (ölçek doğrulaması)</h2>
+    <div id="cfgOut" class="readout" style="color:var(--text);white-space:pre-wrap;word-break:break-all"></div>
+    <div class="hint">Sensörün kendi ayarını bildirdiği ham cevap. Ölçüm aralığı (±8/16/32/64 g) ve kuplaj (AC/DC) büyük ihtimalle bu baytların içinde. Ölçek çarpanını (şu an 0,6104 mg/bit) doğrulamak için bu ölçümün JSON dosyasını gönderin.</div>
   </section>
   <section class="panel">
     <h2>Bulgular</h2>
@@ -740,7 +745,7 @@ function qualityCheck(raw){
 // ============================================================
 // ARAYÜZ
 // ============================================================
-const APP_VERSION = '2026-12-10.1';
+const APP_VERSION = '2026-12-10.2';
 const $ = id => document.getElementById(id);
 $('ver').textContent = APP_VERSION;
 
@@ -816,14 +821,21 @@ function renderResult(){
   if(r.quality && r.quality.length) $('verdict').innerHTML += `<div class="m" style="color:var(--red)">⚠ ${r.quality.map(esc).join('<br>⚠ ')}</div>`;
 
   const axs = Object.keys(r.axes);
-  let h = `<tr><th>Eksen</th><th>Hız mm/s</th><th>ISO</th><th>g RMS</th><th>YF g</th><th>Crest</th><th>Kurt.</th></tr>`;
+  let h = `<tr><th>Eksen</th><th>Hız mm/s</th><th>ISO</th><th>g RMS</th><th>YF g*</th><th>Crest</th><th>Kurt.</th></tr>`;
   for(const ax of axs){
     const a = r.axes[ax];
     h += `<tr><td>${ax} <span style="color:var(--dim);font-size:11px">${a.role}</span></td><td><b>${fmt(a.vOverall)}</b></td>
       <td>${a.zone ? `<span class="zone z${a.zone}">${a.zone}</span>` : '—'}</td><td>${fmt(a.gRms,3)}</td><td>${fmt(a.hfRms,3)}</td>
       <td>${fmt(a.crest,1)}</td><td>${fmt(a.kurt,1)}</td></tr>`;
   }
+  h += `<tr><td colspan="7" style="text-align:left;white-space:normal;color:var(--dim);font-size:11.5px">* YF g: ${fmt(r.envLo,0)}–${fmt(r.envHi,0)} Hz. Sensör 1 kHz üstünde düz değil (X ekseni 3,5 kHz'de, Y/Z 5,5 kHz'de rezonansa giriyor), bu değer mutlak değil; aynı noktada trend için kullanın, eksenleri birbiriyle kıyaslamayın.</td></tr>`;
   $('axTable').innerHTML = h;
+  const sc = current.sensorConfig;
+  $('cfgPanel').classList.toggle('hidden', !sc);
+  if(sc){
+    const idx = s => (s || '').split(' ').map((b, i) => `[${i}]${b}`).join(' ');
+    $('cfgOut').textContent = `Yazmadan önce: ${idx(sc.before)}\nYazılan:       ${sc.written}\nYazdıktan sonra: ${idx(sc.after)}\nÖrnekleme hızı (bayt 14–15): ${r.fs} Hz · Kullanılan ölçek: ${SCALE_G_PER_LSB} g/bit`;
+  }
 
   const order = ['alarm', 'uyari', 'dikkat', 'bilgi'];
   const list = r.findings.slice().sort((a, b) => order.indexOf(a.level) - order.indexOf(b.level));
@@ -950,6 +962,7 @@ $('btnSave').onclick = () => {
   if(!current) return;
   const doc = { format: 'ws300-basit-v1', app: APP_VERSION, source: current.source, label: $('pLabel').value || current.label || '',
     date: new Date(current.date).toISOString(), fs: current.fs, scaleGPerLsb: SCALE_G_PER_LSB, params: readCtx(current.fs),
+    sensorConfig: current.sensorConfig || null,
     raw: Object.fromEntries(Object.entries(current.raw).map(([k, v]) => [k, i16ToB64(v)])) };
   const name = ((doc.label || 'olcum').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().replace(/\s+/g, '_') || 'olcum') + '_' + doc.date.slice(0, 16).replace(/[:T]/g, '-') + '.json';
   const url = URL.createObjectURL(new Blob([JSON.stringify(doc)], { type: 'application/json' }));
@@ -970,7 +983,7 @@ $('fileIn').onchange = async () => {
     }
     if(doc.label) $('pLabel').value = doc.label;
     const raw = Object.fromEntries(Object.entries(doc.raw).map(([k, v]) => [k, b64ToI16(v)]));
-    setCurrent({ source: 'file', label: doc.label || f.name, date: Date.parse(doc.date) || Date.now(), fs: doc.fs || FS_DEFAULT, raw });
+    setCurrent({ source: 'file', label: doc.label || f.name, date: Date.parse(doc.date) || Date.now(), fs: doc.fs || FS_DEFAULT, raw, sensorConfig: doc.sensorConfig || null });
     log('Dosya açıldı: ' + f.name);
   }catch(e){ log('Dosya açılamadı: ' + e.message, 'err'); alert('Dosya açılamadı: ' + e.message); }
   $('fileIn').value = '';
@@ -1050,9 +1063,16 @@ $('btnMeasure').onclick = async () => {
   try{
     setStatus('Ayar yazılıyor…', 'busy');
     const cfg = await (await server.getPrimaryService(SVC_CONFIG)).getCharacteristic(CHR_CONFIG);
+    const toHex = v => Array.from(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)).map(b => b.toString(16).padStart(2, '0')).join(' ');
+    const sensorConfig = { written: toHex(new DataView(CONFIG_BYTES.buffer)) };
+    try{ sensorConfig.before = toHex(await cfg.readValue()); }catch(e){ sensorConfig.before = 'okunamadı: ' + e.message; }
     await writeChar(cfg, CONFIG_BYTES);
     let fs = FS_DEFAULT;
-    try{ const v = await cfg.readValue(); if(v.byteLength >= 16){ const f = v.getUint16(14, true); if(f >= 3000 && f <= 20000) fs = f; } }catch(e){}
+    try{
+      const v = await cfg.readValue(); sensorConfig.after = toHex(v);
+      if(v.byteLength >= 16){ const f = v.getUint16(14, true); if(f >= 3000 && f <= 20000) fs = f; }
+    }catch(e){ sensorConfig.after = 'okunamadı: ' + e.message; }
+    log('Sensör ayar cevabı: ' + sensorConfig.after);
     log('Örnekleme hızı: ' + fs + ' Hz');
     const ds = await server.getPrimaryService(SVC_DATA);
     for(const uuid of Object.keys(CHAR_MAP)){
@@ -1074,7 +1094,7 @@ $('btnMeasure').onclick = async () => {
     }
     log(`Ölçüm tamam: ${raw.X.length} örnek/eksen`);
     setStatus('Bağlı: ' + (device.name || 'WS300') + ' — ölçüm tamam', 'on');
-    setCurrent({ source: 'sensor', label: $('pLabel').value || 'Ölçüm', date: Date.now(), fs, raw });
+    setCurrent({ source: 'sensor', label: $('pLabel').value || 'Ölçüm', date: Date.now(), fs, raw, sensorConfig });
     $('results').scrollIntoView({ behavior: 'smooth' });
   }catch(e){
     log('Ölçüm hatası: ' + e.message, 'err'); setStatus('Ölçüm başarısız: ' + e.message, 'err'); await cleanupNotify();
